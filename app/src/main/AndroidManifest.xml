@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     
+    xmlns:tools="http://schemas . android . com / tools"
     android:versionCode="24"
     android:versionName="@string/glass_app_version" >
 
@@ -82,7 +83,7 @@
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:windowSoftInputMode="stateAlwaysHidden" />
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".EmeraldInCallService"
