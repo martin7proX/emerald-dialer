@@ -119,8 +119,9 @@ public class EmeraldCallActivity extends Activity {
         dtmfInput.setTextSize(14f);
         dtmfInput.setSingleLine(true);
         dtmfInput.setInputType(InputType.TYPE_CLASS_PHONE);
-        dtmfInput.setFocusable(false);
-        dtmfInput.setFocusableInTouchMode(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            dtmfInput.setShowSoftInputOnFocus(true);
+        }
         dtmfInput.setLayoutParams(new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ));
@@ -132,13 +133,16 @@ public class EmeraldCallActivity extends Activity {
         kbBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                dtmfInput.setFocusable(true);
-                dtmfInput.setFocusableInTouchMode(true);
                 dtmfInput.requestFocus();
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) {
-                    imm.showSoftInput(dtmfInput, InputMethodManager.SHOW_IMPLICIT);
-                }
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                        if (imm != null) {
+                            imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0);
+                        }
+                    }
+                }, 100);
             }
         });
         dtmfBar.addView(kbBtn);
