@@ -379,7 +379,9 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 		Uri uri = Uri.parse("tel:" + Uri.encode(PhoneNumberUtils.normalizeNumber(number)));
 		Intent intent = new Intent(Intent.ACTION_CALL, uri);
 		startActivity(intent);
+		/*
 		finish();
+		*/
 	}
 	
 	private void dialNumber(String number) {
