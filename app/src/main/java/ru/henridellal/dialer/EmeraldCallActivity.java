@@ -319,9 +319,12 @@ public class EmeraldCallActivity extends Activity {
                     handler.postDelayed(new Runnable() {
                         @Override
                         public void run() {
+                            android.content.Intent intent = new android.content.Intent(EmeraldCallActivity.this, DialerActivity.class);
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            startActivity(intent);
                             finish();
                         }
-                    }, 800);
+                    }, 500);
                     return;
                 }
 
