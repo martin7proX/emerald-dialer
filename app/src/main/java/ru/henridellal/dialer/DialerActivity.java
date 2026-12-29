@@ -38,6 +38,7 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.PopupMenu;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DateFormat;
@@ -120,7 +121,7 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 			finish();
 		}
 		numberField = (EditText)findViewById(R.id.number_field);
-		numberField.setShowSoftInputOnFocus(false);
+		numberField.setShowSoftInputOnFocus(true);
 		numberField.setOnLongClickListener(this);
 		parseIntent(getIntent());
 		telephonyManager = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
@@ -128,7 +129,17 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 		numberField.setCursorVisible(false);
 		numberField.requestFocus();
 		numberField.addTextChangedListener(this);
-		
+		list = (ListView) findViewById(R.id.log_entries_list);
+		onCallLogScrollListener = new OnCallLogScrollListener(this);
+
+		numberField.setNextFocusDownId(R.id.log_entries_list);
+		numberField.setNextFocusRightId(R.id.log_entries_list);
+		numberField.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+			@Override
+			public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+				return true;
+			}
+		});
 		numberField.setOnKeyListener(new View.OnKeyListener() {
 			@Override
 			public boolean onKey(View v, int keyCode, KeyEvent event) {
@@ -136,17 +147,24 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 					if (event.getAction() == KeyEvent.ACTION_DOWN) {
 						String typed = numberField.getText().toString().trim();
 						if (!TextUtils.isEmpty(typed)) {
-							// Pokud je vlevo v seznamu přesně jedna položka (např. při hledání jména/čísla)
-							if (list != null && list.getAdapter() != null && list.getAdapter().getCount() == 1) {
+							int matchCount = (list != null && list.getAdapter() != null) ? list.getAdapter().getCount() : 0;
+
+							if (matchCount == 0) {
+								callNumber(typed);
+							} else if (matchCount == 1) {
 								if (list.getAdapter() instanceof ContactsEntryAdapter) {
 									callNumber(contactsEntryAdapter.getPhoneNumber(0));
-									return true;
 								} else if (list.getAdapter() instanceof LogEntryAdapter) {
 									callNumber(logEntryAdapter.getPhoneNumber(0));
-									return true;
+								} else {
+									callNumber(typed);
 								}
+							} else {
+								list.setFocusable(true);
+								list.setFocusableInTouchMode(true);
+								list.requestFocus();
+								list.setSelection(0);
 							}
-							callNumber(typed);
 						}
 					}
 					return true;
@@ -154,9 +172,6 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 				return false;
 			}
 		});
-		
-		list = (ListView) findViewById(R.id.log_entries_list);
-		onCallLogScrollListener = new OnCallLogScrollListener(this);
 
 		list.setOnItemClickListener(this);
 		list.setOnItemLongClickListener(this);
@@ -211,6 +226,8 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 		super.onResume();
 		boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
 		list.setOnScrollListener(isPortrait ? onCallLogScrollListener : null);
+		findViewById(R.id.btn_toggle_numpad).setVisibility(View.VISIBLE);
+		findViewById(R.id.numpad).setVisibility(View.VISIBLE);
 	}
 
 	private Context getT9LocaleContext(String t9LocalePref) {
@@ -232,21 +249,7 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 			}
 		}
 	}
-/*
-	private void initPhysicalKeyboard() {
-		int keyboardType = getResources().getConfiguration().keyboard;
-		if (keyboardType == Configuration.KEYBOARD_QWERTY) {
-			numberField.setInputType(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-			contactsEntryAdapter.setFilteringMode(ContactsEntryAdapter.FILTERING_MODE_RAW);
-			findViewById(R.id.btn_toggle_numpad).setVisibility(View.INVISIBLE);
-			findViewById(R.id.numpad).setVisibility(View.GONE);
-		} else if (keyboardType == Configuration.KEYBOARD_12KEY) {
-			findViewById(R.id.btn_toggle_numpad).setVisibility(View.INVISIBLE);
-			findViewById(R.id.numpad).setVisibility(View.GONE);
-		}
-	}
-*/
-	
+
 	private void initCallLogLoader(LoaderManager manager) {
 		manager.initLoader(0, null, this);
 		manager.getLoader(0).forceLoad();
@@ -305,22 +308,31 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 	
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
-		if (keyCode == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN) {
-			Object focusedViewTag = getCurrentFocus().getTag();
-			String number;
+		if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.getAction() == KeyEvent.ACTION_DOWN) {
+			if (getCurrentFocus() != numberField) {
+				numberField.requestFocus();
+				numberField.setSelection(numberField.getText().length());
+			} else if (numberField.getText().length() > 0) {
+				clearNumber();
+			}
+			return true;
+		}
+		if ((keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) && event.getAction() == KeyEvent.ACTION_DOWN) {
+			View focused = getCurrentFocus();
+			Object focusedViewTag = focused != null ? focused.getTag() : null;
 			if (focusedViewTag instanceof CallLogEntryCache) {
 				CallLogEntryCache tag = (CallLogEntryCache) focusedViewTag;
-				number = tag.phoneNumber.getText().toString();
+				String number = tag.phoneNumber.getText().toString();
 				if (number.length() == 0) {
 					number = tag.contactName.getText().toString();
 				}
+				callNumber(number);
+				return true;
 			} else if (focusedViewTag instanceof ContactsEntryCache) {
 				ContactsEntryCache tag = (ContactsEntryCache) focusedViewTag;
-				number = tag.phoneNumber.getText().toString();
-			} else {
-				number = numberField.getText().toString(); 
+				callNumber(tag.phoneNumber.getText().toString());
+				return true;
 			}
-			callNumber(number);
 			return true;
 		}
 		return super.onKeyDown(keyCode, event);
@@ -406,9 +418,6 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 		Uri uri = Uri.parse("tel:" + Uri.encode(PhoneNumberUtils.normalizeNumber(number)));
 		Intent intent = new Intent(Intent.ACTION_CALL, uri);
 		startActivity(intent);
-		/*
-		finish();
-		*/
 	}
 	
 	private void dialNumber(String number) {
