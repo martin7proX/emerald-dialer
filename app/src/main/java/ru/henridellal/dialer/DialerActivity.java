@@ -128,6 +128,33 @@ public class DialerActivity extends Activity implements View.OnClickListener, Vi
 		numberField.setCursorVisible(false);
 		numberField.requestFocus();
 		numberField.addTextChangedListener(this);
+		
+		numberField.setOnKeyListener(new View.OnKeyListener() {
+			@Override
+			public boolean onKey(View v, int keyCode, KeyEvent event) {
+				if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+					if (event.getAction() == KeyEvent.ACTION_DOWN) {
+						String typed = numberField.getText().toString().trim();
+						if (!TextUtils.isEmpty(typed)) {
+							// Pokud je vlevo v seznamu přesně jedna položka (např. při hledání jména/čísla)
+							if (list != null && list.getAdapter() != null && list.getAdapter().getCount() == 1) {
+								if (list.getAdapter() instanceof ContactsEntryAdapter) {
+									callNumber(contactsEntryAdapter.getPhoneNumber(0));
+									return true;
+								} else if (list.getAdapter() instanceof LogEntryAdapter) {
+									callNumber(logEntryAdapter.getPhoneNumber(0));
+									return true;
+								}
+							}
+							callNumber(typed);
+						}
+					}
+					return true;
+				}
+				return false;
+			}
+		});
+		
 		list = (ListView) findViewById(R.id.log_entries_list);
 		onCallLogScrollListener = new OnCallLogScrollListener(this);
 
